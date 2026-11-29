@@ -13,6 +13,22 @@ using namespace std;
 
 // set the largest number of reading sessions the array can hold. -DD
 const int MAX_SESSIONS = 1000;
+const int MAX_BOOKS = 20;
+
+struct ReadingSession
+{
+	int startPage;
+	int endPage;
+	double minutesRead;
+};
+
+struct BookRecord
+{
+	string title;
+	int totalPages;
+	ReadingSession sessions[MAX_SESSIONS];
+	int sessionsLogged;
+};
 
 // enum to classify the book length based on total pages. -DD
 enum BookLength
@@ -28,9 +44,8 @@ void bannerMessage();
 void changeConsoleColor();
 void displayMenu();
 
-// changed to show number of reading sessions logged. -DD
-void saveReport(string bookTitle, int totalPages, int endPage, int pagesRemaining, const int startPages[], const int endPages[], const double minutesRead[], int sessionsLogged, double percentageComplete, double avgTimePerPage, double timeRemaining);
-void displaySummary(string bookTitle, int totalPages, int endPage, int pagesRemaining, const int startPages[], const int endPages[], const double minutesRead[], int sessionsLogged, double percentageComplete, double avgTimePerPage, double timeRemaining);
+void saveReport(const BookRecord& book);
+void displaySummary(const BookRecord& book);
 
 int getValidInt(string prompt, int minValue, int maxValue);
 string getValidString(string prompt);
@@ -44,30 +59,13 @@ double calculateTimeRemaining(int remainingPages, double minutesPerPage);
 BookLength classifyBookLength(int totalPages);
 string getBookLengthLabel(BookLength bookLength);
 
-// collect session values in matching array indexes and update the number stored. -DD
-void logReadingSessions(int startPages[], int endPages[], double minutesRead[], int& sessionsLogged, int capacity, int totalPages);
+void logReadingSessions(BookRecord& book);
 
 int main() {
 
-	// Variable declarations
-
-	string bookTitle;
-	int totalPages = 0;
-	int endPage = 0;
-	int sessionsLogged = 0;
-
-	// store each session value in matching indexes across the three arrays. -DD
-	int startPages[MAX_SESSIONS] = {};
-	int endPages[MAX_SESSIONS] = {};
-	double minutesRead[MAX_SESSIONS] = {};
-
-	int pagesRemaining = 0;
-	int totalPagesRead = 0;
-	double totalMinutesRead = 0.0;
-	double percentageComplete = 0.0;
-	double avgTimePerPage = 0.0;
-	double timeRemaining = 0.0;
-
+	BookRecord books[MAX_BOOKS] = {};
+	int bookCount = 0;
+	int activeBookIndex = -1;
 
 	changeConsoleColor();
 	bannerMessage();
@@ -86,23 +84,18 @@ int main() {
 		{
 		case 1:
 		{
+			if (bookCount >= MAX_BOOKS)
+			{
+				cout << "The maximum number of books has been reached." << endl;
+				break;
+			}
+
 			cout << "Let's start by gathering some information about your current book." << endl;
-			bookTitle = getValidString("Enter the title of the book: ");
-			totalPages = getValidInt("Enter the total page length of the book: ", 1, INT_MAX);  // int_max is a constant that represents the max val an integer can hold.
-
-			// Adding a new book would overwrite previous logged sessions for right now. 
-			// Variables reset when adding a new book
-
-			endPage = 0;
-			sessionsLogged = 0;
-
-			totalPagesRead = 0;
-			totalMinutesRead = 0.0;
-
-			pagesRemaining = totalPages;
-			percentageComplete = 0.0;
-			avgTimePerPage = 0.0;
-			timeRemaining = 0.0;
+			books[bookCount].title = getValidString("Enter the title of the book: ");
+			books[bookCount].totalPages = getValidInt("Enter the total page length of the book: ", 1, INT_MAX);
+			books[bookCount].sessionsLogged = 0;
+			activeBookIndex = bookCount;
+			bookCount++;
 
 			break;
 		}
@@ -114,68 +107,56 @@ int main() {
 			//         can be viewed or amended.
 			// ---------------------------------------------
 
-			if (bookTitle.empty() || totalPages <= 0)
+			if (activeBookIndex < 0)
 			{
 				cout << "Please add a book before logging a reading session." << endl;
 			}
 			else
 			{
 				cout << "Let's begin logging your reading session!" << endl;
-				// add sessions to the array, then recalculate totals from its entries. -DD
-				logReadingSessions(startPages, endPages, minutesRead, sessionsLogged, MAX_SESSIONS, totalPages);
-
-				totalPagesRead = 0;
-				totalMinutesRead = 0.0;
-				// sum pages and minutes from every session stored for this book. -DD
-				for (int i = 0; i < sessionsLogged; i++)
-				{
-					totalPagesRead += endPages[i] - startPages[i];
-					totalMinutesRead += minutesRead[i];
-				}
-
-				if (sessionsLogged > 0)
-				{
-					endPage = endPages[sessionsLogged - 1];
-				}
-
-				pagesRemaining = totalPages - endPage;
-				percentageComplete = calculatePercentage(endPage, totalPages);
-				if (totalPagesRead > 0 && totalMinutesRead > 0)
-				{
-					avgTimePerPage = calculateAvgTimePerPage(totalMinutesRead, totalPagesRead);
-					timeRemaining = calculateTimeRemaining(pagesRemaining, avgTimePerPage);
-				}
-				else
-				{
-					avgTimePerPage = 0.0;
-					timeRemaining = 0.0;
-				}
+				logReadingSessions(books[activeBookIndex]);
 			}
 			break;
 		}
 		case 3:
 		{
-			if (bookTitle.empty() || totalPages <= 0)
+			if (activeBookIndex < 0)
 			{
 				cout << "You must add a book before viewing the summary." << endl;
 			}
 			else
 			{
-				displaySummary(bookTitle, totalPages, endPage, pagesRemaining, startPages, endPages, minutesRead, sessionsLogged, percentageComplete, avgTimePerPage, timeRemaining);
+				displaySummary(books[activeBookIndex]);
 			}
 			break;
 		}
 		case 4:
 		{
-			if (bookTitle.empty() || totalPages <= 0)
+			if (activeBookIndex < 0)
 			{
 				cout << "You must add a book before saving a report." << endl;
 			}
 			else
 			{
-				saveReport(bookTitle, totalPages, endPage, pagesRemaining, startPages, endPages, minutesRead, sessionsLogged, percentageComplete, avgTimePerPage, timeRemaining);
+				saveReport(books[activeBookIndex]);
 			}
 
+			break;
+		}
+		case 6:
+		{
+			if (bookCount == 0)
+			{
+				cout << "Please add a book before selecting one." << endl;
+				break;
+			}
+
+			cout << "Books:" << endl;
+			for (int i = 0; i < bookCount; i++)
+			{
+				cout << i + 1 << ". " << books[i].title << endl;
+			}
+			activeBookIndex = getValidInt("Select a book by number: ", 1, bookCount) - 1;
 			break;
 		}
 		case 5:
@@ -185,7 +166,7 @@ int main() {
 		}
 		default:
 		{
-			cout << "Invalid selection. Enter a number 1-5." << endl;
+			cout << "Invalid selection. Enter a number 1-6." << endl;
 			break;
 		}
 		}
@@ -227,6 +208,7 @@ void displayMenu()
 	cout << "3. View reading summary" << endl;
 	cout << "4. Save a copy of your summary to report.txt" << endl;
 	cout << "5. Exit" << endl;
+	cout << "6. Select a book" << endl;
 }
 
 //---------------------------------------------
@@ -234,12 +216,24 @@ void displayMenu()
 //---------------------------------------------
 
 
-void displaySummary(string bookTitle, int totalPages, int endPage, int pagesRemaining, const int startPages[], const int endPages[], const double minutesRead[], int sessionsLogged, double percentageComplete, double avgTimePerPage, double timeRemaining)
+void displaySummary(const BookRecord& book)
 {
-	// Displaying the summary report
 	const int totalWidth = 48;
 	const int leftColumn = 32;
 	const int rightColumn = 16;
+	int endPage = 0;
+	int totalPagesRead = 0;
+	double totalMinutesRead = 0.0;
+	for (int i = 0; i < book.sessionsLogged; i++)
+	{
+		endPage = book.sessions[i].endPage;
+		totalPagesRead += book.sessions[i].endPage - book.sessions[i].startPage;
+		totalMinutesRead += book.sessions[i].minutesRead;
+	}
+	int pagesRemaining = book.totalPages - endPage;
+	double percentageComplete = calculatePercentage(endPage, book.totalPages);
+	double avgTimePerPage = calculateAvgTimePerPage(totalMinutesRead, totalPagesRead);
+	double timeRemaining = calculateTimeRemaining(pagesRemaining, avgTimePerPage);
 
 	cout << setfill('=') << setw(totalWidth) << "" << endl;
 	cout << setfill(' ');
@@ -252,17 +246,17 @@ void displaySummary(string bookTitle, int totalPages, int endPage, int pagesRema
 	cout << setfill(' ');
 
 	cout << left << setw(leftColumn) << "Book Title: "
-		<< right << setw(rightColumn) << bookTitle << endl;
+		<< right << setw(rightColumn) << book.title << endl;
 	cout << left << setw(leftColumn) << "Total Page Length: "
-		<< right << setw(rightColumn) << totalPages << endl;
+		<< right << setw(rightColumn) << book.totalPages << endl;
 	cout << left << setw(leftColumn) << "Book Length Category: "
-		<< right << setw(rightColumn) << getBookLengthLabel(classifyBookLength(totalPages)) << endl;
+		<< right << setw(rightColumn) << getBookLengthLabel(classifyBookLength(book.totalPages)) << endl;
 	cout << left << setw(leftColumn) << "Current Page: "
 		<< right << setw(rightColumn) << endPage << endl;
 	cout << left << setw(leftColumn) << "Pages Remaining: "
 		<< right << setw(rightColumn) << pagesRemaining << endl;
 	cout << left << setw(leftColumn) << "Reading Sessions Logged: "
-		<< right << setw(rightColumn) << sessionsLogged << endl;
+		<< right << setw(rightColumn) << book.sessionsLogged << endl;
 
 	cout << setfill('-') << setw(totalWidth) << "" << endl;
 	cout << setfill(' ');
@@ -272,12 +266,12 @@ void displaySummary(string bookTitle, int totalPages, int endPage, int pagesRema
 		<< setw(12) << "Start Page"
 		<< setw(10) << "End Page"
 		<< right << setw(16) << "Minutes" << endl;
-	for (int i = 0; i < sessionsLogged; i++)
+	for (int i = 0; i < book.sessionsLogged; i++)
 	{
 		cout << left << setw(10) << i + 1
-			<< setw(12) << startPages[i]
-			<< setw(10) << endPages[i]
-			<< right << setw(16) << minutesRead[i] << endl;
+			<< setw(12) << book.sessions[i].startPage
+			<< setw(10) << book.sessions[i].endPage
+			<< right << setw(16) << book.sessions[i].minutesRead << endl;
 	}
 	cout << setfill('-') << setw(totalWidth) << "" << endl;
 	cout << setfill(' ');
@@ -327,14 +321,24 @@ void displaySummary(string bookTitle, int totalPages, int endPage, int pagesRema
 //        Function to Save Report
 //---------------------------------------------
 
-void saveReport(string bookTitle, int totalPages, int endPage,
-	int pagesRemaining, const int startPages[], const int endPages[],
-	const double minutesRead[], int sessionsLogged, double percentageComplete,
-	double avgTimePerPage, double timeRemaining)
+void saveReport(const BookRecord& book)
 {
 	const int totalWidth = 48;
 	const int leftColumn = 32;
 	const int rightColumn = 16;
+	int endPage = 0;
+	int totalPagesRead = 0;
+	double totalMinutesRead = 0.0;
+	for (int i = 0; i < book.sessionsLogged; i++)
+	{
+		endPage = book.sessions[i].endPage;
+		totalPagesRead += book.sessions[i].endPage - book.sessions[i].startPage;
+		totalMinutesRead += book.sessions[i].minutesRead;
+	}
+	int pagesRemaining = book.totalPages - endPage;
+	double percentageComplete = calculatePercentage(endPage, book.totalPages);
+	double avgTimePerPage = calculateAvgTimePerPage(totalMinutesRead, totalPagesRead);
+	double timeRemaining = calculateTimeRemaining(pagesRemaining, avgTimePerPage);
 
 	ofstream reportFile("report.txt");
 	if (!reportFile)
@@ -351,17 +355,17 @@ void saveReport(string bookTitle, int totalPages, int endPage,
 	reportFile << setfill('-') << setw(48) << "" << endl;
 	reportFile << setfill(' ');
 	reportFile << left << setw(32) << "Book Title: "
-		<< right << setw(16) << bookTitle << endl;
+		<< right << setw(16) << book.title << endl;
 	reportFile << left << setw(32) << "Total Page Length: "
-		<< right << setw(16) << totalPages << endl;
+		<< right << setw(16) << book.totalPages << endl;
 	reportFile << left << setw(32) << "Book Length Category: "
-		<< right << setw(16) << getBookLengthLabel(classifyBookLength(totalPages)) << endl;
+		<< right << setw(16) << getBookLengthLabel(classifyBookLength(book.totalPages)) << endl;
 	reportFile << left << setw(32) << "Current Page: "
 		<< right << setw(16) << endPage << endl;
 	reportFile << left << setw(32) << "Pages Remaining: "
 		<< right << setw(16) << pagesRemaining << endl;
 	reportFile << left << setw(32) << "Reading Sessions Logged: "
-		<< right << setw(16) << sessionsLogged << endl;
+		<< right << setw(16) << book.sessionsLogged << endl;
 
 	reportFile << setfill('-') << setw(totalWidth) << "" << endl;
 	reportFile << setfill(' ');
@@ -371,12 +375,12 @@ void saveReport(string bookTitle, int totalPages, int endPage,
 		<< setw(12) << "Start Page"
 		<< setw(10) << "End Page"
 		<< right << setw(16) << "Minutes" << endl;
-	for (int i = 0; i < sessionsLogged; i++)
+	for (int i = 0; i < book.sessionsLogged; i++)
 	{
 		reportFile << left << setw(10) << i + 1
-			<< setw(12) << startPages[i]
-			<< setw(10) << endPages[i]
-			<< right << setw(16) << minutesRead[i] << endl;
+			<< setw(12) << book.sessions[i].startPage
+			<< setw(10) << book.sessions[i].endPage
+			<< right << setw(16) << book.sessions[i].minutesRead << endl;
 	}
 	reportFile << setfill('-') << setw(totalWidth) << "" << endl;
 	reportFile << setfill(' ');
@@ -462,67 +466,55 @@ double getValidDouble(string prompt)
 	}
 	return value;
 }
-// added a function to log reading sessions, which collects the starting page, ending page, and total reading time for each session. 
-// it also validates the input and ensures that the user cannot log more sessions than the array can hold or log sessions after finishing the book.
-// passes arrays in the function parameters to store the session data and updates the number of sessions logged. -DD
-void logReadingSessions(int startPages[], int endPages[], double minutesRead[], int& sessionsLogged, int capacity, int totalPages)
+void logReadingSessions(BookRecord& book)
 {
-	// continue accepting sessions until the user stops, the book is done, or the array is full. -DD
 	char logSession = 'y';
 	while (logSession == 'y' || logSession == 'Y')
 	{
-		// Stop before writing past the end of the session array. -DD
-		if (sessionsLogged >= capacity)
+		if (book.sessionsLogged >= MAX_SESSIONS)
 		{
 			cout << "The maximum number of reading sessions has been reached." << endl;
 			break;
 		}
 
-		// A completed book cannot have another reading session. -DD
-		if (sessionsLogged > 0 && endPages[sessionsLogged - 1] >= totalPages)
+		if (book.sessionsLogged > 0 && book.sessions[book.sessionsLogged - 1].endPage >= book.totalPages)
 		{
 			cout << "Congratulations! You've finished your book!" << endl;
 			break;
 		}
 
 		int startPage;
-		if (sessionsLogged == 0)
+		if (book.sessionsLogged == 0)
 		{
-			// ask for the initial page only for the first session. -DD
-			startPage = getValidInt("Enter the starting page: ", 0, totalPages - 1);
+			startPage = getValidInt("Enter the starting page: ", 0, book.totalPages - 1);
 		}
 		else
 		{
-			// continue from the ending page of the previous session. -DD
-			startPage = endPages[sessionsLogged - 1];
+			startPage = book.sessions[book.sessionsLogged - 1].endPage;
 			cout << "Starting page: " << startPage << endl;
 		}
 
-		// store this session's page range and reading time in the current array slot. -DD
-		startPages[sessionsLogged] = startPage;
-		endPages[sessionsLogged] = getValidInt("Enter the ending page: ", startPage + 1, totalPages);
-		minutesRead[sessionsLogged] = getValidDouble("Enter the total reading time in minutes: ");
-		// check the values at this index in the arrays and ask again if invalid. -DD
-		while (endPages[sessionsLogged] <= startPages[sessionsLogged] ||
-			endPages[sessionsLogged] > totalPages ||
-			!isfinite(minutesRead[sessionsLogged]) || minutesRead[sessionsLogged] <= 0)
+		ReadingSession& session = book.sessions[book.sessionsLogged];
+		session.startPage = startPage;
+		session.endPage = getValidInt("Enter the ending page: ", startPage + 1, book.totalPages);
+		session.minutesRead = getValidDouble("Enter the total reading time in minutes: ");
+		while (session.endPage <= session.startPage ||
+			session.endPage > book.totalPages ||
+			!isfinite(session.minutesRead) || session.minutesRead <= 0)
 		{
 			cout << "Invalid reading session. Please enter the session again." << endl;
-			endPages[sessionsLogged] = getValidInt("Enter the ending page: ", startPage + 1, totalPages);
-			minutesRead[sessionsLogged] = getValidDouble("Enter the total reading time in minutes: ");
+			session.endPage = getValidInt("Enter the ending page: ", startPage + 1, book.totalPages);
+			session.minutesRead = getValidDouble("Enter the total reading time in minutes: ");
 		}
 
-		// count the entry only after its values pass validation. -DD
-		sessionsLogged++;
+		book.sessionsLogged++;
 
-		// stop prompting when this session reaches the last page. -DD
-		if (endPages[sessionsLogged - 1] >= totalPages)
+		if (book.sessions[book.sessionsLogged - 1].endPage >= book.totalPages)
 		{
 			cout << "Congratulations! You've finished your book!" << endl;
 			break;
 		}
 
-		// ask whether another session should be added to the array. -DD
 		cout << "Would you like to log another session? Enter 'Y' to continue." << endl;
 		cin >> logSession;
 	}
