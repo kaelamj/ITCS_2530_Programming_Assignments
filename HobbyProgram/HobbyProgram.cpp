@@ -61,11 +61,41 @@ string getBookLengthLabel(BookLength bookLength);
 
 void logReadingSessions(BookRecord& book);
 
-int main() {
+class ReadingTracker
+{
+public:
+	ReadingTracker();
+	void run();
+	void addBook();
+	void logActiveBook();
+	void showActiveSummary() const;
+	void saveActiveReport() const;
 
-	BookRecord books[MAX_BOOKS] = {};
-	int bookCount = 0;
-	int activeBookIndex = -1;
+private:
+	BookRecord books[MAX_BOOKS];
+	int bookCount;
+	int activeBookIndex;
+
+	void selectBook();
+};
+
+int main()
+{
+	ReadingTracker tracker;
+	tracker.run();
+	return 0;
+}
+
+ReadingTracker::ReadingTracker() : bookCount(0), activeBookIndex(-1)
+{
+	for (int i = 0; i < MAX_BOOKS; i++)
+	{
+		books[i] = {};
+	}
+}
+
+void ReadingTracker::run()
+{
 
 	changeConsoleColor();
 	bannerMessage();
@@ -84,19 +114,7 @@ int main() {
 		{
 		case 1:
 		{
-			if (bookCount >= MAX_BOOKS)
-			{
-				cout << "The maximum number of books has been reached." << endl;
-				break;
-			}
-
-			cout << "Let's start by gathering some information about your current book." << endl;
-			books[bookCount].title = getValidString("Enter the title of the book: ");
-			books[bookCount].totalPages = getValidInt("Enter the total page length of the book: ", 1, INT_MAX);
-			books[bookCount].sessionsLogged = 0;
-			activeBookIndex = bookCount;
-			bookCount++;
-
+			addBook();
 			break;
 		}
 		case 2:
@@ -107,62 +125,28 @@ int main() {
 			//         can be viewed or amended.
 			// ---------------------------------------------
 
-			if (activeBookIndex < 0)
-			{
-				cout << "Please add a book before logging a reading session." << endl;
-			}
-			else
-			{
-				cout << "Let's begin logging your reading session!" << endl;
-				logReadingSessions(books[activeBookIndex]);
-			}
+			logActiveBook();
 			break;
 		}
 		case 3:
 		{
-			if (activeBookIndex < 0)
-			{
-				cout << "You must add a book before viewing the summary." << endl;
-			}
-			else
-			{
-				displaySummary(books[activeBookIndex]);
-			}
+			showActiveSummary();
 			break;
 		}
 		case 4:
 		{
-			if (activeBookIndex < 0)
-			{
-				cout << "You must add a book before saving a report." << endl;
-			}
-			else
-			{
-				saveReport(books[activeBookIndex]);
-			}
-
+			saveActiveReport();
 			break;
 		}
 		case 6:
 		{
-			if (bookCount == 0)
-			{
-				cout << "Please add a book before selecting one." << endl;
-				break;
-			}
-
-			cout << "Books:" << endl;
-			for (int i = 0; i < bookCount; i++)
-			{
-				cout << i + 1 << ". " << books[i].title << endl;
-			}
-			activeBookIndex = getValidInt("Select a book by number: ", 1, bookCount) - 1;
+			selectBook();
 			break;
 		}
 		case 5:
 		{
 			cout << "Exiting program." << endl;
-			return 0;
+			return;
 		}
 		default:
 		{
@@ -171,8 +155,72 @@ int main() {
 		}
 		}
 	} while (choice != 5);
+}
 
-	return 0;
+void ReadingTracker::addBook()
+{
+	if (bookCount >= MAX_BOOKS)
+	{
+		cout << "The maximum number of books has been reached." << endl;
+		return;
+	}
+
+	cout << "Let's start by gathering some information about your current book." << endl;
+	books[bookCount].title = getValidString("Enter the title of the book: ");
+	books[bookCount].totalPages = getValidInt("Enter the total page length of the book: ", 1, INT_MAX);
+	books[bookCount].sessionsLogged = 0;
+	activeBookIndex = bookCount;
+	bookCount++;
+}
+
+void ReadingTracker::logActiveBook()
+{
+	if (activeBookIndex < 0)
+	{
+		cout << "Please add a book before logging a reading session." << endl;
+		return;
+	}
+
+	cout << "Let's begin logging your reading session!" << endl;
+	logReadingSessions(books[activeBookIndex]);
+}
+
+void ReadingTracker::showActiveSummary() const
+{
+	if (activeBookIndex < 0)
+	{
+		cout << "You must add a book before viewing the summary." << endl;
+		return;
+	}
+
+	displaySummary(books[activeBookIndex]);
+}
+
+void ReadingTracker::saveActiveReport() const
+{
+	if (activeBookIndex < 0)
+	{
+		cout << "You must add a book before saving a report." << endl;
+		return;
+	}
+
+	saveReport(books[activeBookIndex]);
+}
+
+void ReadingTracker::selectBook()
+{
+	if (bookCount == 0)
+	{
+		cout << "Please add a book before selecting one." << endl;
+		return;
+	}
+
+	cout << "Books:" << endl;
+	for (int i = 0; i < bookCount; i++)
+	{
+		cout << i + 1 << ". " << books[i].title << endl;
+	}
+	activeBookIndex = getValidInt("Select a book by number: ", 1, bookCount) - 1;
 }
 
 //---------------------------------------------

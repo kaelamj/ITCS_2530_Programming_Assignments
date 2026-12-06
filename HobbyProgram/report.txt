@@ -3,13 +3,23 @@ Reading Progress Tracker
 ================================================
 Book Information                
 ------------------------------------------------
-Book Title:                     The Count of Monte Cristo
-Total Page Length:                          1200
-Current Page:                                250
-Pages Remaining:                             950
+Book Title:                             Big Book
+Total Page Length:                          1000
+Book Length Category:                       Long
+Current Page:                                175
+Pages Remaining:                             825
+Reading Sessions Logged:                       2
+------------------------------------------------
+Reading Sessions
+Session   Start Page  End Page           Minutes
+1         1           150                     90
+2         150         175                      8
 ------------------------------------------------
 Reading Progress
-20.83% completed
+[###-----------------]                    17.50%
+
 Reading Time Estimate
-Average Time Per Page:                      1.50 min
-Estimated Time Remaining:                  23.75 hours
+Average Time Per Page:                      0.56 min
+Estimated Time Remaining:                   7.74 hours
+
+================================================
